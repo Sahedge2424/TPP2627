@@ -1,0 +1,213 @@
+% Компилятор: pdfLaTeX.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T2A]{fontenc}
+\usepackage[russian]{babel}
+\usepackage[margin=18mm]{geometry}
+
+
+\begin{document}
+\begin{center}
+\textbf{Система управления автопарком}\\
+Архитектура консольного приложения на C\#
+\end{center}
+\begin{flushleft}
+
+\section{Назначение и структура приложения}
+Консольное приложение позволяет добавлять и удалять транспорт, просматривать автопарк с фильтрами, планировать поездки, рассчитывать расход топлива и износ, отмечать ремонт и получать отчёт за день.
+
+\begin{itemize}
+\item Vehicle --- общий абстрактный класс транспорта.
+\item Car, Truck, Bus --- легковой автомобиль, грузовик и автобус.
+\item Trip --- поездка с маршрутом и результатами расчётов.
+\item Fleet --- хранение автопарка, поездок и создание отчёта.
+\item Program --- меню и ввод данных в терминале.
+\end{itemize}
+
+Car, Truck и Bus наследуются от Vehicle. Fleet хранит списки Vehicle и Trip. Program вызывает методы Fleet.
+
+\section{Класс Vehicle}
+Закрытые поля доступны через свойства с полными блоками get и set.
+\begin{verbatim}
+Id (int)
+Model (string)
+Purpose (string)
+FuelPer100Km (decimal)
+Capacity (decimal)
+CurrentLoad (decimal)
+MileageKm (decimal)
+WearPercent (decimal)
+IsUnderRepair (bool)
+\end{verbatim}
+Capacity --- вместимость; CurrentLoad --- текущая загрузка. Для автомобилей и автобусов это количество пассажиров без водителя, для грузовика --- масса груза в тоннах. Количество пассажиров вводится целым числом.
+
+\begin{verbatim}
+protected Vehicle(
+    int id,
+    string model,
+    string purpose,
+    decimal fuelPer100Km,
+    decimal capacity
+);
+public abstract string GetVehicleType();
+public virtual decimal CalculateFuel(decimal distanceKm);
+public abstract decimal CalculateWear(decimal distanceKm);
+public void SetLoad(decimal load);
+public void AddMileage(decimal distanceKm);
+public void AddWear(decimal wear);
+public void SetRepair(bool isUnderRepair);
+\end{verbatim}
+SetLoad задаёт загрузку. AddMileage и AddWear увеличивают пробег и износ. SetRepair устанавливает, находится ли транспорт в ремонте. Начальные пробег, износ и загрузка равны нулю.
+
+\newpage
+\section{Наследники Vehicle}
+У наследников общие поля Vehicle. Их конструкторы принимают те же параметры и передают их родительскому конструктору через base.
+
+\subsection{Car --- легковой автомобиль}
+\begin{verbatim}
+public Car(int id, string model, string purpose,
+    decimal fuelPer100Km, decimal capacity);
+public override string GetVehicleType();
+public override decimal CalculateWear(decimal distanceKm);
+\end{verbatim}
+GetVehicleType возвращает строку Car. Вместимость и загрузка задаются в пассажирах. Расход топлива рассчитывается родительским методом.
+
+\subsection{Truck --- грузовик}
+\begin{verbatim}
+public Truck(int id, string model, string purpose,
+    decimal fuelPer100Km, decimal capacity);
+public override string GetVehicleType();
+public override decimal CalculateFuel(decimal distanceKm);
+public override decimal CalculateWear(decimal distanceKm);
+\end{verbatim}
+GetVehicleType возвращает строку Truck. Вместимость и загрузка задаются в тоннах. CalculateFuel учитывает массу груза.
+
+\subsection{Bus --- автобус}
+\begin{verbatim}
+public Bus(int id, string model, string purpose,
+    decimal fuelPer100Km, decimal capacity);
+public override string GetVehicleType();
+public override decimal CalculateWear(decimal distanceKm);
+\end{verbatim}
+GetVehicleType возвращает строку Bus. Вместимость и загрузка задаются в пассажирах. Расход топлива рассчитывается родительским методом.
+
+\section{Класс Trip}
+Поездка содержит следующие поля и свойства:
+\begin{verbatim}
+VehicleId (int)
+VehicleModel (string)
+Date (string)
+Origin (string)
+Destination (string)
+DistanceKm (decimal)
+Passengers (int)
+CargoTons (decimal)
+FuelLiters (decimal)
+WearIncrease (decimal)
+\end{verbatim}
+\begin{verbatim}
+public Trip(int vehicleId, string vehicleModel, string date,
+    string origin, string destination, decimal distanceKm,
+    int passengers, decimal cargoTons, decimal fuelLiters,
+    decimal wearIncrease);
+\end{verbatim}
+Дата вводится строкой в формате дд.мм.гггг. Trip сохраняет модель и ID транспорта, маршрут, объём перевозки, расход топлива и прирост износа. У грузовика Passengers равен нулю, у автомобиля и автобуса CargoTons равен нулю.
+
+\newpage
+\section{Класс Fleet}
+Поля:
+\begin{verbatim}
+vehicles (List<Vehicle>)
+trips (List<Trip>)
+\end{verbatim}
+Методы:
+\begin{verbatim}
+public Fleet();
+public void AddVehicle(Vehicle vehicle);
+public void RemoveVehicle(int vehicleId);
+public List<Vehicle> GetVehicles();
+public List<Vehicle> GetVehiclesByType(string type);
+public List<Vehicle> GetVehiclesByLoad(string load);
+public Vehicle GetVehicle(int vehicleId);
+public void PlanTrip(int vehicleId, string date,
+    string origin, string destination, decimal distanceKm,
+    decimal load);
+public void SetRepair(int vehicleId, bool isUnderRepair);
+public void ShowDailyReport(string date);
+\end{verbatim}
+
+AddVehicle и RemoveVehicle добавляют и удаляют транспорт. При удалении записи о поездках сохраняются в trips.
+
+GetVehiclesByType принимает строку Car, Truck или Bus. GetVehiclesByLoad принимает Empty, Partial или Full: пустая, частичная или полная загрузка относительно Capacity.
+
+ShowDailyReport отбирает поездки по совпадению строки Date. Выводятся работавшие машины, общий расход топлива, число перевезённых пассажиров и масса груза отдельно.
+
+\subsection{Работа PlanTrip}
+В учебной модели поездка выполняется сразу при вызове PlanTrip.
+\begin{enumerate}
+\item Получить транспорт по ID. Если он в ремонте, вывести сообщение и не выполнять поездку.
+\item Установить CurrentLoad через SetLoad.
+\item Рассчитать топливо и прирост износа методами транспорта.
+\item Создать Trip с введёнными данными и результатами расчётов, добавить в trips.
+\item Увеличить пробег и износ транспорта.
+\end{enumerate}
+CurrentLoad сохраняет загрузку последней поездки до следующего изменения. Фильтр загрузки использует это значение. При одинаковой дате отчёт суммирует показатели всех поездок. Один пассажир в двух поездках учитывается как две перевозки.
+
+\subsection{Расчёты}
+$d$ --- расстояние всей поездки в км, $r$ --- расход в л/100 км, $m$ --- груз в тоннах, $M$ --- грузоподъёмность.
+\[
+F_{car}=F_{bus}=\frac{d r}{100}
+\]
+\[
+F_{truck}=\frac{d r}{100}\left(1+0{,}30\frac{m}{M}\right)
+\]
+Прирост износа в процентных пунктах:
+\[
+\Delta W=\frac{d k}{1000}
+\]
+$k=1$ для Car, $k=1{,}5$ для Truck и $k=1{,}2$ для Bus. Это простые учебные формулы. Новый пробег равен старому пробегу плюс $d$, новый износ --- старому износу плюс $\Delta W$.
+
+\newpage
+\section{Класс Program и ввод данных}
+\begin{verbatim}
+static void Main();
+static void ShowMenu();
+static void AddVehicle(Fleet fleet);
+static void RemoveVehicle(Fleet fleet);
+static void ShowVehicles(Fleet fleet);
+static void PlanTrip(Fleet fleet);
+static void ChangeRepair(Fleet fleet);
+static void ShowDailyReport(Fleet fleet);
+\end{verbatim}
+Main создаёт Fleet, показывает меню в цикле и вызывает выбранный метод. При добавлении транспорта пользователь выбирает тип; создаётся Car, Truck или Bus. ID назначаются по порядку, начиная с 1.
+
+Меню:
+\begin{enumerate}
+\item Добавить транспорт.
+\item Удалить транспорт.
+\item Показать автопарк; выбрать фильтр по типу или загрузке.
+\item Запланировать поездку.
+\item Установить статус ремонта или эксплуатации.
+\item Показать отчёт за день.
+\end{enumerate}
+Команда 0 завершает программу.
+
+\subsection{Обычный ввод через Console.ReadLine}
+Предполагается, что пользователь вводит данные правильно: существующие ID, корректные числа, даты одного формата и загрузку в пределах вместимости. Проверки формата и обработка ошибок ввода не предусмотрены.
+\begin{verbatim}
+string date = Console.ReadLine();
+string origin = Console.ReadLine();
+string destination = Console.ReadLine();
+decimal distanceKm = decimal.Parse(Console.ReadLine());
+int passengers = int.Parse(Console.ReadLine());
+decimal cargoTons = decimal.Parse(Console.ReadLine());
+\end{verbatim}
+В сценарии поездки вводится либо число пассажиров, либо масса груза в зависимости от типа транспорта. Дата сохраняется строкой и для отчёта сравнивается как строка.
+
+\subsection{ООП}
+Общие поля и методы находятся в Vehicle. Car, Truck и Bus наследуют их. Переопределённые методы рассчитывают износ, а у грузовика --- также расход топлива. Fleet работает с объектами через общий тип Vehicle.
+
+В конструкторах используется this. Поля закрытые, свойства записываются полными блоками get и set без сокращения через стрелку.
+
+\end{flushleft}
+\end{document}
