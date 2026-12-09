@@ -11,98 +11,91 @@
 \end{center}
 \begin{flushleft}
 
-\section{Vehicle --- общий класс транспорта}
-Абстрактный класс.
+\section{Vehicle - общий класс транспорта}
+Свойства:
 \begin{verbatim}
 Id (int)
+Type (string)
 Purpose (string)
 FuelPer100Km (decimal)
 Capacity (decimal)
-CurrentLoad (decimal)
-MileageKm (decimal)
-WearPercent (decimal)
-IsUnderRepair (bool)
+Load (decimal)
+Wear (decimal)
+InRepair (bool)
 \end{verbatim}
-Capacity и CurrentLoad задаются в пассажирах или тоннах груза.
+Capacity - вместимость, Load - загрузка последней поездки. Для Car и Bus значения задаются в пассажирах без водителя, для Truck - в тоннах груза. InRepair показывает, находится ли транспорт в ремонте.
 
 \begin{verbatim}
-protected Vehicle(
+public Vehicle(
     int id,
+    string type,
     string purpose,
     decimal fuelPer100Km,
     decimal capacity
 );
-public abstract string GetVehicleType();
-public virtual decimal CalculateFuel(decimal distanceKm);
-public abstract decimal CalculateWear(decimal distanceKm);
-public void SetLoad(decimal load);
-public void AddMileage(decimal distanceKm);
-public void AddWear(decimal wear);
-public void SetRepair(bool isUnderRepair);
+public decimal CalculateFuel(decimal distance);
+public decimal CalculateWear(decimal distance);
 \end{verbatim}
+Топливо: $F=d r/100$. Прирост износа: $\Delta W=d/1000$, где $d$ - расстояние в км, $r$ - расход в л/100 км. Эти расчёты одинаковы для всех видов транспорта. Load и Wear изначально равны нулю, InRepair - false.
 
-\section{Car, Truck, Bus --- наследники Vehicle}
-\begin{itemize}
-\item Car --- легковой автомобиль, загрузка в пассажирах.
-\item Truck --- грузовик, загрузка в тоннах.
-\item Bus --- автобус, загрузка в пассажирах.
-\end{itemize}
-Конструкторы принимают параметры Vehicle и передают их через base. Каждый класс переопределяет GetVehicleType и CalculateWear. Truck также переопределяет CalculateFuel.
-
-Топливо: $F=d r/100$. Для Truck результат умножается на $(1+0{,}30m/M)$. Износ: $\Delta W=d k/1000$, где $k=1$ для Car, $1{,}5$ для Truck и $1{,}2$ для Bus. Здесь $d$ --- км, $r$ --- л/100 км, $m$ --- груз, $M$ --- грузоподъёмность в тоннах.
+\section{Car, Truck, Bus - наследники Vehicle}
+\begin{verbatim}
+public Car(int id, string purpose,
+    decimal fuelPer100Km, decimal capacity);
+public Truck(int id, string purpose,
+    decimal fuelPer100Km, decimal capacity);
+public Bus(int id, string purpose,
+    decimal fuelPer100Km, decimal capacity);
+\end{verbatim}
+Car - легковой автомобиль, Truck - грузовик, Bus - автобус. Конструкторы вызывают конструктор Vehicle через base и передают строку типа Car, Truck или Bus. Свойства и методы расчёта наследуются от Vehicle.
 
 \newpage
-\section{Trip --- запись о поездке}
+\section{Trip - запись о поездке}
+Свойства:
 \begin{verbatim}
 VehicleId (int)
 Date (string)
-Origin (string)
-Destination (string)
-DistanceKm (decimal)
+Route (string)
+Distance (decimal)
+Fuel (decimal)
 Passengers (int)
-CargoTons (decimal)
-FuelLiters (decimal)
-WearIncrease (decimal)
+Cargo (decimal)
 \end{verbatim}
 \begin{verbatim}
-public Trip(int vehicleId, string date,
-    string origin, string destination, decimal distanceKm,
-    int passengers, decimal cargoTons, decimal fuelLiters,
-    decimal wearIncrease);
+public Trip(int vehicleId, string date, string route,
+    decimal distance, decimal fuel, int passengers, decimal cargo);
 \end{verbatim}
+Route хранит строку «Откуда - Куда». Date хранит введённую дату. Для Truck учитывается Cargo, для Car и Bus - Passengers.
 
-\section{Fleet --- управление автопарком}
+\section{Fleet - управление автопарком}
+Закрытые поля:
 \begin{verbatim}
 vehicles (List<Vehicle>)
 trips (List<Trip>)
-
-public Fleet();
-public void AddVehicle(Vehicle vehicle);
-public void RemoveVehicle(int vehicleId);
-public List<Vehicle> GetVehicles();
-public List<Vehicle> GetVehiclesByType(string type);
-public List<Vehicle> GetVehiclesByLoad(string load);
-public Vehicle GetVehicle(int vehicleId);
-public void PlanTrip(int vehicleId, string date,
-    string origin, string destination, decimal distanceKm,
-    decimal load);
-public void SetRepair(int vehicleId, bool isUnderRepair);
-public void ShowDailyReport(string date);
+nextId (int)
 \end{verbatim}
-Фильтр типа: Car, Truck, Bus. Фильтр загрузки: Empty, Partial, Full.
+Конструктор и методы:
+\begin{verbatim}
+public Fleet();
+public void AddVehicle();
+public void RemoveVehicle();
+public void ShowVehicles();
+public void PlanTrip();
+public void ChangeRepairStatus();
+public void ShowDailyReport();
+private Vehicle SelectVehicle();
+\end{verbatim}
+Fleet создаёт пустые списки и назначает ID с 1. SelectVehicle читает ID и возвращает выбранную машину. Остальные методы сами запрашивают нужные данные.
 
-PlanTrip задаёт загрузку, рассчитывает поездку, сохраняет Trip и увеличивает пробег и износ. Транспорт в ремонте не используется. CurrentLoad сохраняет загрузку последней поездки. При удалении транспорта история остаётся.
+ShowVehicles показывает весь автопарк либо фильтрует его по типу или загрузке: пустая, частичная, полная. PlanTrip рассчитывает поездку, сохраняет Trip, заменяет Load и увеличивает Wear. Транспорт в ремонте не используется. При удалении транспорта поездки сохраняются.
 
-ShowDailyReport отбирает поездки по строке даты и выводит машины, суммарное топливо, пассажиров и груз отдельно.
+ChangeRepairStatus меняет InRepair. ShowDailyReport сравнивает строки дат и выводит машины, маршруты, расход топлива, пассажиров и груз с итогами за день.
 
-\section{Program --- консольное меню}
+\section{Program - консольное меню}
 \begin{verbatim}
 static void Main();
-static void ShowMenu();
 \end{verbatim}
-Main создаёт Fleet и в цикле обрабатывает команды: добавить, удалить, показать автопарк и фильтры, запланировать поездку, изменить статус ремонта, вывести отчёт, выйти. ID назначаются по порядку.
-
-Ввод через Console.ReadLine. Дата --- string в формате дд.мм.гггг. Числа читаются через int.Parse или decimal.Parse. Считаем ввод правильным.
+Main создаёт Fleet, показывает меню в цикле и вызывает его методы через switch. Команда 0 завершает программу. Ввод выполняется через Console.ReadLine, числа - через int.Parse и decimal.Parse. Даты вводятся строками в формате дд.мм.гггг. Ввод считается правильным.
 
 \end{flushleft}
 \end{document}
